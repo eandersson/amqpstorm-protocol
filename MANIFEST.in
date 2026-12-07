@@ -1,0 +1,3 @@
+include codegen/generate.py
+include codegen/amqp0-9-1.xml
+include codegen/amqp0-9-1.extended.xml
