@@ -31,7 +31,7 @@ classifiers = [
 dev = ["coverage>=7", "ruff>=0.16.0", "mypy"]
 
 [project.urls]
-Repository = "https://github.com/eandersson/amqpstorm.protocol"
+Repository = "https://github.com/eandersson/amqpstorm-protocol"
 
 [tool.setuptools.dynamic]
 version = {attr = "amqpstorm_protocol.__version__"}
