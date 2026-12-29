@@ -95,6 +95,16 @@ class TruncatedBufferTests(unittest.TestCase):
         with self.assertRaises(exception.FrameError):
             encoding.decode_table(payload, 0)
 
+    def test_string_or_bytes_overrunning_its_table_raises(self):
+        for tag in (b"S", b"x"):
+            entry = b"\x01k" + tag + b"\x00\x00\x00\x03ab"
+            payload = encoding.PACK_LONG.pack(len(entry)) + entry + b"c"
+            with (
+                self.subTest(tag=tag),
+                self.assertRaisesRegex(exception.FrameError, "long string extends"),
+            ):
+                encoding.decode_table(payload, 0)
+
     def test_a_failed_decode_leaves_the_callers_bytearray_resizable(self):
         nested = b"F\x00\x00\x00\x07" + b"\x01bS\x00\x00\x00\x64"  # longstr claims 100 bytes
         buffer = bytearray(
@@ -207,7 +217,7 @@ class NestingDepthBoundTests(unittest.TestCase):
 
     def test_list_nesting_past_the_bound_raises_encode_error(self):
         value = [1]
-        for _ in range(encoding.MAX_TABLE_DEPTH + 1):
+        for _ in range(encoding.MAX_TABLE_DEPTH):
             value = [value]
         with self.assertRaises(exception.EncodeError):
             encoding.encode_table_value(bytearray(), value)
@@ -232,18 +242,11 @@ class NestingDepthBoundTests(unittest.TestCase):
     def test_values_around_one_nested_too_deep_are_kept(self):
         for tag in (b"F", b"A"):
             with self.subTest(tag=tag):
-                entries = (
-                    b"\x01at\x01"
-                    + b"\x01b"
-                    + self.wire_value(tag, encoding.MAX_TABLE_DEPTH + 1)
-                    + b"\x01cI\x00\x00\x00\x05"
-                )
+                entries = b"\x01at\x01" + b"\x01b" + self.wire_value(tag, 2) + b"\x01cb\x05"
                 wire = encoding.PACK_LONG.pack(len(entries)) + entries
-                table, offset = encoding.decode_table(wire, 0)
+                table, offset = encoding.decode_table(wire, 0, encoding.MAX_TABLE_DEPTH)
+                self.assertEqual({"a": True, "b": None, "c": 5}, table)
                 self.assertEqual(len(wire), offset)
-                self.assertEqual(["a", "b", "c"], list(table))
-                self.assertIs(table["a"], True)
-                self.assertEqual(5, table["c"])
                 encoding.encode_table(bytearray(), table)
 
     def test_nesting_past_the_bound_is_logged(self):
@@ -253,23 +256,10 @@ class NestingDepthBoundTests(unittest.TestCase):
         self.assertEqual(1, len(logs.output))
         self.assertIn(str(encoding.MAX_TABLE_DEPTH), logs.output[0])
 
-    def test_skipped_value_past_its_enclosing_container_raises_frame_error(self):
-        for tag in (b"F", b"A"):
-            # The innermost length claims one octet more than its container holds.
-            wire = bytearray(self.wire_value(tag, encoding.MAX_TABLE_DEPTH + 1))
-            wire[-4:] = encoding.PACK_LONG.pack(1)
-            for trailing in (b"", b"\x00"):
-                with (
-                    self.subTest(tag=tag, trailing=trailing),
-                    self.assertRaises(exception.FrameError),
-                ):
-                    encoding.decode_table_value(bytes(wire) + trailing, 0)
-
-    def test_skipped_value_with_a_truncated_length_raises_frame_error(self):
-        for tag in (b"F", b"A"):
-            wire = self.wire_value(tag, encoding.MAX_TABLE_DEPTH + 1)
-            with self.subTest(tag=tag), self.assertRaises(exception.FrameError):
-                encoding.decode_table_value(wire[:-1], 0)
+    def test_truncated_value_nested_too_deep_raises_frame_error(self):
+        for wire in (b"F\x00\x00\x00\x01", b"A\x00\x00\x00\x01", b"F\x00\x00\x00", b"A"):
+            with self.subTest(wire=wire), self.assertRaises(exception.FrameError):
+                encoding.decode_table_value(wire, 0, encoding.MAX_TABLE_DEPTH)
 
 
 class NonUtf8RoundTripTests(unittest.TestCase):

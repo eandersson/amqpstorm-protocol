@@ -112,6 +112,42 @@ class AppendFrameTests(unittest.TestCase):
                 parser.feed(bytes(out))
                 self.assertEqual(received, [(9, payload.tobytes())])
 
+    def test_a_released_memoryview_payload_raises_encode_error(self):
+        out = bytearray(framing.HEARTBEAT_FRAME)
+        payload = memoryview(b"abc")
+        payload.release()
+        with self.assertRaisesRegex(exception.EncodeError, "unavailable"):
+            framing.append_frame(out, spec.FRAME_BODY, 1, payload)
+        self.assertEqual(out, framing.HEARTBEAT_FRAME)
+
+    def test_a_payload_that_is_the_output_buffer_is_framed_as_its_prior_content(self):
+        out = bytearray(b"abc")
+        framing.append_frame(out, spec.FRAME_BODY, 1, out)
+        self.assertEqual(out, b"abc" + b"\x03\x00\x01\x00\x00\x00\x03" + b"abc" + b"\xce")
+
+    def test_out_of_range_frame_fields_raise_encode_error_and_append_nothing(self):
+        properties = spec.Basic.Properties()
+        cases = [
+            (append, (channel_id, *arguments))
+            for channel_id in (-1, 2**16)
+            for append, arguments in (
+                (framing.append_method_frame, (spec.Tx.Select(),)),
+                (framing.append_content_header_frame, (0, properties)),
+                (framing.append_empty_content_header_frame, (0,)),
+            )
+        ]
+        for body_size in (-1, 2**64):
+            cases.append((framing.append_content_header_frame, (1, body_size, properties)))
+            cases.append((framing.append_empty_content_header_frame, (1, body_size)))
+        for frame_type, channel_id in ((2**8, 1), (spec.FRAME_BODY, -1), (spec.FRAME_BODY, 2**16)):
+            cases.append((framing.append_frame, (frame_type, channel_id, b"abc")))
+        for append, arguments in cases:
+            with self.subTest(append=append.__name__, arguments=arguments):
+                out = bytearray(framing.HEARTBEAT_FRAME)
+                with self.assertRaisesRegex(exception.EncodeError, "outside its wire range"):
+                    append(out, *arguments)
+                self.assertEqual(out, framing.HEARTBEAT_FRAME)
+
     def test_append_method_frame_roundtrips_through_parser(self):
         method = factory.build(spec.Basic.Qos, prefetch_size=0, prefetch_count=5, global_=True)
         out = bytearray()
@@ -403,16 +439,10 @@ class FrameParserDispatchTests(unittest.TestCase):
         for _ in range(1000):
             entry = b"\x01kF" + headers
             headers = encoding.PACK_LONG.pack(len(entry)) + entry
-        properties = bytearray()
-        spec.Basic.Properties(content_type="text/plain", headers={}, correlation_id="id").encode(
-            properties
-        )
-        empty_table = properties.index(b"\x00\x00\x00\x00")
-        properties[empty_table : empty_table + 4] = headers
+        # Flags: content_type, headers and correlation_id.
+        payload = struct.pack(">HHQH", 60, 0, 3, 0xA400) + b"\x0atext/plain" + headers + b"\x02id"
         stream = bytearray()
-        framing.append_frame(
-            stream, spec.FRAME_HEADER, 1, struct.pack(">HHQ", 60, 0, 3) + bytes(properties)
-        )
+        framing.append_frame(stream, spec.FRAME_HEADER, 1, payload)
         framing.append_frame(stream, spec.FRAME_BODY, 1, b"bad")
         framing.append_frame(stream, spec.FRAME_BODY, 1, b"next")
 

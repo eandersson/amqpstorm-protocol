@@ -451,25 +451,28 @@ class SingletonDecoderTests(unittest.TestCase):
         )
 
     def test_method_decoders_reject_trailing_bytes(self):
-        for method in (spec.Tx.Select(), spec.Channel.Flow(active=True)):
-            with self.subTest(method=method.name):
-                decoder = spec.METHOD_DECODERS[method.index]
-                with self.assertRaises(exception.FrameError):
-                    decoder(bytes(method.encode()) + b"\x00")
+        for cls in _method_classes():
+            payload = bytes(cls(**_SAMPLE_KWARGS[cls.name]).encode())
+            with (
+                self.subTest(method=cls.name),
+                self.assertRaisesRegex(exception.FrameError, f"payload length for {cls.name}$"),
+            ):
+                spec.METHOD_DECODERS[cls.index](payload + b"\x00")
 
 
 class TruncatedPayloadTests(unittest.TestCase):
     """Decoders called directly report truncated payloads as FrameError, as framing does."""
 
     def test_every_truncation_of_a_method_payload_raises_frame_error(self):
-        method = factory.build(
-            spec.Basic.Deliver, consumer_tag="ctag", delivery_tag=7, routing_key="rk"
-        )
-        payload = bytes(method.encode())
-        decoder = spec.METHOD_DECODERS[method.index]
-        for size in range(4, len(payload)):
-            with self.subTest(size=size), self.assertRaises(exception.FrameError):
-                decoder(payload[:size])
+        for cls in _method_classes():
+            payload = bytes(cls(**_SAMPLE_KWARGS[cls.name]).encode())
+            decoder = spec.METHOD_DECODERS[cls.index]
+            for size in range(4, len(payload)):
+                with (
+                    self.subTest(method=cls.name, size=size),
+                    self.assertRaises(exception.FrameError),
+                ):
+                    decoder(payload[:size])
 
     def test_every_truncation_of_properties_raises_frame_error(self):
         out = bytearray()
@@ -500,9 +503,56 @@ class WireIntegerRangeTests(unittest.TestCase):
             ):
                 method.encode()
 
-    def test_out_of_range_property_octet_raises_encode_error(self):
-        with self.assertRaisesRegex(exception.EncodeError, "priority"):
-            spec.Basic.Properties(priority=-1).encode(bytearray())
+    def test_every_integer_field_rejects_values_no_wire_type_can_hold(self):
+        for cls in _method_classes():
+            kwargs = _SAMPLE_KWARGS[cls.name]
+            for field in (name for name, value in kwargs.items() if type(value) is int):
+                for value in (-1, 2**64):
+                    with (
+                        self.subTest(method=cls.name, field=field, value=value),
+                        self.assertRaisesRegex(exception.EncodeError, f"integer for {field}$"),
+                    ):
+                        cls(**{**kwargs, field: value}).encode()
+
+    def test_out_of_range_property_octets_raise_encode_error(self):
+        for field in ("delivery_mode", "priority"):
+            for value in (-1, 2**8):
+                with (
+                    self.subTest(field=field, value=value),
+                    self.assertRaisesRegex(exception.EncodeError, f"integer for {field}$"),
+                ):
+                    spec.Basic.Properties(**{field: value}).encode(bytearray())
+
+
+class ShortStringLimitTests(unittest.TestCase):
+    """Short strings are limited to 255 encoded bytes, not 255 characters."""
+
+    longest = "é" * 127 + "x"
+    too_long = "é" * 128
+
+    def test_every_method_field_enforces_the_limit(self):
+        for cls in _method_classes():
+            kwargs = _SAMPLE_KWARGS[cls.name]
+            for field in (name for name, value in kwargs.items() if isinstance(value, str)):
+                with self.subTest(method=cls.name, field=field):
+                    method = cls(**{**kwargs, field: self.longest})
+                    decoded = spec.METHOD_DECODERS[cls.index](bytes(method.encode()))
+                    self.assertEqual(method, decoded)
+                    with self.assertRaisesRegex(exception.EncodeError, "exceeds 255 bytes"):
+                        cls(**{**kwargs, field: self.too_long}).encode()
+
+    def test_every_property_enforces_the_limit(self):
+        for field, value, _bit in _PROPERTY_FLAG_BITS:
+            if not isinstance(value, str):
+                continue
+            with self.subTest(field=field):
+                properties = spec.Basic.Properties(**{field: self.longest})
+                out = bytearray()
+                properties.encode(out)
+                decoded, _offset = spec.Basic.Properties.decode(bytes(out), 0)
+                self.assertEqual(properties, decoded)
+                with self.assertRaisesRegex(exception.EncodeError, "exceeds 255 bytes"):
+                    spec.Basic.Properties(**{field: self.too_long}).encode(bytearray())
 
 
 class BasicPropertiesTests(unittest.TestCase):

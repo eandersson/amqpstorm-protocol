@@ -188,6 +188,13 @@ class ScalarValueRoundtripTests(EncodingTestCase):
     def test_integral_decimal_roundtrips(self):
         self.assert_value_roundtrips(Decimal(5))
 
+    def test_decimal_zero_keeps_its_scale_and_ignores_its_exponent(self):
+        for value, scale in (("0", 0), ("-0", 0), ("0.00", 2), ("0E+30", 0)):
+            with self.subTest(value=value):
+                payload = self.encode_value(Decimal(value))
+                self.assertEqual(payload, b"D" + bytes((scale,)) + b"\x00\x00\x00\x00")
+                self.assertEqual(encoding.decode_table_value(payload, 0), (0, 6))
+
     def test_decimal_conversion_ignores_the_current_context(self):
         value = Decimal("12.34")
         payload = b"D\x02\x00\x00\x04\xd2"
