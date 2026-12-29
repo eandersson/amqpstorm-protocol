@@ -6,6 +6,7 @@ from array import array
 from ctypes import c_ubyte
 from unittest.mock import patch
 
+from amqpstorm_protocol import encoding
 from amqpstorm_protocol import exception
 from amqpstorm_protocol import framing
 from amqpstorm_protocol import spec
@@ -396,6 +397,34 @@ class FrameParserDispatchTests(unittest.TestCase):
         self.assertEqual(channel_id, 1)
         self.assertEqual(header.body_size, 5)
         self.assertEqual(header.properties, spec.Basic.Properties(content_type="text/plain"))
+
+    def test_headers_nested_too_deep_keep_the_message_and_the_stream(self):
+        headers = b"\x00\x00\x00\x00"
+        for _ in range(1000):
+            entry = b"\x01kF" + headers
+            headers = encoding.PACK_LONG.pack(len(entry)) + entry
+        properties = bytearray()
+        spec.Basic.Properties(content_type="text/plain", headers={}, correlation_id="id").encode(
+            properties
+        )
+        empty_table = properties.index(b"\x00\x00\x00\x00")
+        properties[empty_table : empty_table + 4] = headers
+        stream = bytearray()
+        framing.append_frame(
+            stream, spec.FRAME_HEADER, 1, struct.pack(">HHQ", 60, 0, 3) + bytes(properties)
+        )
+        framing.append_frame(stream, spec.FRAME_BODY, 1, b"bad")
+        framing.append_frame(stream, spec.FRAME_BODY, 1, b"next")
+
+        parser, received = _make_parser()
+        parser.feed(bytes(stream))
+
+        header = received[0][1]
+        self.assertEqual(3, header.body_size)
+        self.assertEqual("text/plain", header.properties.content_type)
+        self.assertEqual("id", header.properties.correlation_id)
+        self.assertEqual(["k"], list(header.properties.headers))
+        self.assertEqual([(1, b"bad"), (1, b"next")], received[1:])
 
     def test_empty_body_frame_dispatches_empty_bytes(self):
         out = bytearray()

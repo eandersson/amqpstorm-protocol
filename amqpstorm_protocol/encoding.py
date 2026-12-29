@@ -450,17 +450,36 @@ def _decode_unknown(payload: _Payload, offset: int, end: int, depth: int) -> tup
     raise exception.FrameError(f"unknown field-table value tag {chr(payload[offset - 1])!r}")
 
 
+def _skip_too_deep(payload: _Payload, offset: int, end: int) -> tuple[None, int]:
+    """Step over a table or array past MAX_TABLE_DEPTH, which decodes as None.
+
+    Brokers forward any depth, so raising would let one message fail every consumer
+    it is redelivered to.
+    """
+    (length,) = _UNPACK_LONG(payload, offset)
+    stop = offset + 4 + length
+    if stop > end:
+        raise exception.FrameError("field table or array extends past its enclosing payload")
+    logging.getLogger(__name__).debug(
+        "discarding field-table value nested deeper than %d levels from inbound message",
+        MAX_TABLE_DEPTH,
+    )
+    return None, stop
+
+
 def _decode_nested_table(
     payload: _Payload, offset: int, end: int, depth: int
-) -> tuple[dict[str, Any], int]:
+) -> tuple[dict[str, Any] | None, int]:
     if depth >= MAX_TABLE_DEPTH:
-        raise exception.FrameError(_TOO_DEEP)
+        return _skip_too_deep(payload, offset, end)
     return _decode_field_table(payload, offset, end, depth + 1)
 
 
-def _decode_array(payload: _Payload, offset: int, end: int, depth: int) -> tuple[list[Any], int]:
+def _decode_array(
+    payload: _Payload, offset: int, end: int, depth: int
+) -> tuple[list[Any] | None, int]:
     if depth >= MAX_TABLE_DEPTH:
-        raise exception.FrameError(_TOO_DEEP)
+        return _skip_too_deep(payload, offset, end)
     depth += 1
     (length,) = _UNPACK_LONG(payload, offset)
     offset += 4
@@ -529,6 +548,7 @@ def decode_table_value(payload: _DecodeBuffer, offset: int, depth: int = 0) -> t
     """Read one tagged field-table value and return it with the next byte offset.
 
     Memoryviews must be C-contiguous. Offsets count bytes.
+    Tables and arrays nested deeper than MAX_TABLE_DEPTH decode as None.
     """
     try:
         if isinstance(payload, memoryview):
@@ -543,6 +563,7 @@ def decode_table(payload: _DecodeBuffer, offset: int, depth: int = 0) -> tuple[d
     """Read a field table and return it with the next byte offset.
 
     Memoryviews must be C-contiguous. Offsets count bytes.
+    Tables and arrays nested deeper than MAX_TABLE_DEPTH decode as None.
     """
     try:
         if isinstance(payload, memoryview):
