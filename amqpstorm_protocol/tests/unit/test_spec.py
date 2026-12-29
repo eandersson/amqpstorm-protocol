@@ -555,6 +555,30 @@ class ShortStringLimitTests(unittest.TestCase):
                     spec.Basic.Properties(**{field: self.too_long}).encode(bytearray())
 
 
+class UnencodableTextTests(unittest.TestCase):
+    """Text UTF-8 cannot represent raises EncodeError naming the field."""
+
+    def test_every_method_field_reports_unencodable_text(self):
+        for cls in _method_classes():
+            kwargs = _SAMPLE_KWARGS[cls.name]
+            for field in (name for name, value in kwargs.items() if isinstance(value, str)):
+                with (
+                    self.subTest(method=cls.name, field=field),
+                    self.assertRaisesRegex(exception.EncodeError, f"^{field}: "),
+                ):
+                    cls(**{**kwargs, field: "\ud800"}).encode()
+
+    def test_every_property_reports_unencodable_text(self):
+        for field, value, _bit in _PROPERTY_FLAG_BITS:
+            if not isinstance(value, str):
+                continue
+            with (
+                self.subTest(field=field),
+                self.assertRaisesRegex(exception.EncodeError, f"^{field}: "),
+            ):
+                spec.Basic.Properties(**{field: "\ud800"}).encode(bytearray())
+
+
 class BasicPropertiesTests(unittest.TestCase):
     """Content-header property flags, field encoding, and decode symmetry."""
 

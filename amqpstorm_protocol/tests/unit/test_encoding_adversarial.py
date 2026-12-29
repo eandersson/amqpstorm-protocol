@@ -285,6 +285,29 @@ class NonUtf8RoundTripTests(unittest.TestCase):
         self.assertEqual(table, bytes(out), "decoded tables must republish byte-for-byte")
 
 
+class UnencodableTextTests(unittest.TestCase):
+    """Text UTF-8 cannot represent raises EncodeError, never a raw UnicodeEncodeError."""
+
+    def test_unpaired_surrogate_raises_encode_error(self):
+        text = "a\ud800"
+        for name, encode in (
+            ("shortstr", lambda: encoding.encode_shortstr(bytearray(), text)),
+            ("table value", lambda: encoding.encode_table_value(bytearray(), text)),
+            ("table key", lambda: encoding.encode_table(bytearray(), {text: 1})),
+            ("array item", lambda: encoding.encode_table(bytearray(), {"k": [text]})),
+        ):
+            with (
+                self.subTest(name),
+                self.assertRaisesRegex(exception.EncodeError, "position 1") as context,
+            ):
+                encode()
+            self.assertIsInstance(context.exception.__cause__, UnicodeEncodeError)
+
+    def test_error_names_the_field_holding_the_text(self):
+        with self.assertRaisesRegex(exception.EncodeError, "^field 'outer': field 'inner': "):
+            encoding.encode_table(bytearray(), {"outer": {"inner": "\ud800"}})
+
+
 class OversizedKeyTests(unittest.TestCase):
     """Field-table keys are shortstrs and share the 255-byte cap."""
 

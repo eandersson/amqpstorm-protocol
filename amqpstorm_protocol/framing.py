@@ -6,6 +6,23 @@ from amqpstorm_protocol import encoding
 from amqpstorm_protocol import exception
 from amqpstorm_protocol import spec
 
+__all__ = [
+    "FRAME_OVERHEAD",
+    "HEARTBEAT",
+    "HEARTBEAT_FRAME",
+    "PACK_FRAME_HEADER",
+    "PROTOCOL_HEADER",
+    "ContentHeader",
+    "DispatchCallable",
+    "FrameParser",
+    "FrameValue",
+    "Heartbeat",
+    "append_content_header_frame",
+    "append_empty_content_header_frame",
+    "append_frame",
+    "append_method_frame",
+]
+
 PACK_FRAME_HEADER = struct.Struct(">BHI")
 _PACK_FRAME_HEADER = PACK_FRAME_HEADER.pack
 _UNPACK_FRAME_HEADER = PACK_FRAME_HEADER.unpack_from
@@ -47,6 +64,9 @@ class ContentHeader:
     def __init__(self, body_size: int, properties: spec.Basic.Properties) -> None:
         self.body_size = body_size
         self.properties = properties
+
+    def __repr__(self) -> str:
+        return f"ContentHeader(body_size={self.body_size}, properties=<redacted>)"
 
 
 class Heartbeat:

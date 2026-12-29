@@ -236,6 +236,15 @@ class AppendFrameTests(unittest.TestCase):
         self.assertEqual(spec.Basic.Properties(), decoded.properties)
 
 
+class ContentHeaderTests(unittest.TestCase):
+    def test_repr_shows_the_size_but_no_property_values(self):
+        properties = spec.Basic.Properties(headers={"authorization": "example-credential"})
+        self.assertEqual(
+            "ContentHeader(body_size=5, properties=<redacted>)",
+            repr(framing.ContentHeader(5, properties)),
+        )
+
+
 class FrameParserDispatchTests(unittest.TestCase):
     """Happy-path dispatch behaviour of FrameParser.feed."""
 

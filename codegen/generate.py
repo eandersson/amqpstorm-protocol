@@ -250,7 +250,10 @@ def _emit_integer_encode(lines: list[str], indent: str, spec_type: str, name: st
 
 
 def _emit_shortstr_encode(lines: list[str], indent: str, name: str) -> None:
-    lines.append(f"{indent}encoded = self.{name}.encode('utf-8', 'surrogateescape')")
+    lines.append(f"{indent}try:")
+    lines.append(f"{indent}    encoded = self.{name}.encode('utf-8', 'surrogateescape')")
+    lines.append(f"{indent}except UnicodeEncodeError as error:")
+    lines.append(f"{indent}    raise exception.EncodeError(f'{name}: {{error}}') from error")
     lines.append(f"{indent}size = len(encoded)")
     lines.append(f"{indent}if size > 255:")
     lines.append(f"{indent}    raise _SHORTSTR_TOO_LONG(self.{name})")
@@ -568,6 +571,27 @@ def _emit_properties(lines: list[str], basic: SpecClass) -> None:
     lines.append(f"{indent}        return properties, offset")
 
 
+def _emit_public_names(
+    lines: list[str], constants: list[tuple[str, int, str]], classes: list[SpecClass]
+) -> None:
+    names = [
+        *(name.replace("-", "_").upper() for name, _value, _classification in constants),
+        "SOFT_ERROR_CODES",
+        "HARD_ERROR_CODES",
+        "DOMAIN_ASSERTS",
+        "FIELD_ASSERTS",
+        "FIELD_DOMAINS",
+        "METHOD_CLASSES",
+        "METHOD_DECODERS",
+        "Method",
+        "PropertiesDict",
+        *(spec_class.python_name for spec_class in classes),
+    ]
+    lines.append("__all__ = [")
+    lines.extend(f'    "{name}",' for name in names)
+    lines.append("]")
+
+
 def generate() -> str:
     """Build the complete spec.py source text."""
     constants, classes, domain_asserts = _parse(SPEC_XML)
@@ -593,6 +617,8 @@ def generate() -> str:
     lines.append("")
     lines.append("from amqpstorm_protocol import encoding")
     lines.append("from amqpstorm_protocol import exception")
+    lines.append("")
+    _emit_public_names(lines, constants, classes)
     lines.append("")
     lines.append("_PACK_SHORT = encoding.PACK_SHORT.pack")
     lines.append("_PACK_LONG = encoding.PACK_LONG.pack")

@@ -8,6 +8,23 @@ lazy import logging
 
 from amqpstorm_protocol import exception
 
+__all__ = [
+    "MAX_TABLE_DEPTH",
+    "Float32",
+    "UInt16",
+    "UInt32",
+    "decode_longstr",
+    "decode_shortstr",
+    "decode_table",
+    "decode_table_value",
+    "decode_timestamp",
+    "encode_longstr",
+    "encode_shortstr",
+    "encode_table",
+    "encode_table_value",
+    "encode_timestamp",
+]
+
 PACK_OCTET = struct.Struct(">B")
 PACK_SHORT = struct.Struct(">H")
 PACK_SHORT_SIGNED = struct.Struct(">h")
@@ -100,7 +117,10 @@ def encode_shortstr(out: bytearray, value: str) -> None:
     Encoded with surrogateescape so any octet sequence received off the wire
     round-trips back out unchanged; user input is validated before it gets here.
     """
-    encoded = value.encode("utf-8", "surrogateescape")
+    try:
+        encoded = value.encode("utf-8", "surrogateescape")
+    except UnicodeEncodeError as error:
+        raise exception.EncodeError(str(error)) from error
     size = len(encoded)
     if size > _SHORTSTR_MAX_LEN:
         raise _shortstr_too_long(value)
@@ -160,7 +180,10 @@ def _encode_table_float(out: bytearray, value: float, depth: int) -> None:
 
 
 def _encode_table_str(out: bytearray, value: str, depth: int) -> None:
-    encoded = value.encode("utf-8", "surrogateescape")
+    try:
+        encoded = value.encode("utf-8", "surrogateescape")
+    except UnicodeEncodeError as error:
+        raise exception.EncodeError(str(error)) from error
     out += _PACK_TAGGED_UINT32(b"S", len(encoded))
     out += encoded
 
@@ -283,7 +306,10 @@ def encode_table(out: bytearray, table: _Table, depth: int = 0) -> None:
             raise exception.EncodeError(
                 f"field-table keys should be strings, got {type(key).__name__}: {reprlib.repr(key)}"
             )
-        encoded = key.encode("utf-8", "surrogateescape")
+        try:
+            encoded = key.encode("utf-8", "surrogateescape")
+        except UnicodeEncodeError as error:
+            raise exception.EncodeError(f"field-table key: {error}") from error
         size = len(encoded)
         if size > _SHORTSTR_MAX_LEN:
             raise _shortstr_too_long(key)

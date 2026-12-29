@@ -15,6 +15,50 @@ from typing import TypedDict
 from amqpstorm_protocol import encoding
 from amqpstorm_protocol import exception
 
+__all__ = [
+    "FRAME_METHOD",
+    "FRAME_HEADER",
+    "FRAME_BODY",
+    "FRAME_HEARTBEAT",
+    "FRAME_MIN_SIZE",
+    "FRAME_END",
+    "REPLY_SUCCESS",
+    "CONTENT_TOO_LARGE",
+    "NO_ROUTE",
+    "NO_CONSUMERS",
+    "CONNECTION_FORCED",
+    "INVALID_PATH",
+    "ACCESS_REFUSED",
+    "NOT_FOUND",
+    "RESOURCE_LOCKED",
+    "PRECONDITION_FAILED",
+    "FRAME_ERROR",
+    "SYNTAX_ERROR",
+    "COMMAND_INVALID",
+    "CHANNEL_ERROR",
+    "UNEXPECTED_FRAME",
+    "RESOURCE_ERROR",
+    "NOT_ALLOWED",
+    "NOT_IMPLEMENTED",
+    "INTERNAL_ERROR",
+    "SOFT_ERROR_CODES",
+    "HARD_ERROR_CODES",
+    "DOMAIN_ASSERTS",
+    "FIELD_ASSERTS",
+    "FIELD_DOMAINS",
+    "METHOD_CLASSES",
+    "METHOD_DECODERS",
+    "Method",
+    "PropertiesDict",
+    "Connection",
+    "Channel",
+    "Exchange",
+    "Queue",
+    "Basic",
+    "Tx",
+    "Confirm",
+]
+
 _PACK_SHORT = encoding.PACK_SHORT.pack
 _PACK_LONG = encoding.PACK_LONG.pack
 _PACK_LONG_LONG = encoding.PACK_LONG_LONG.pack
@@ -232,14 +276,20 @@ class Connection:
                 _ENCODE_TABLE(out, self.client_properties)
             else:
                 out += b"\x00\x00\x00\x00"
-            encoded = self.mechanism.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.mechanism.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'mechanism: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.mechanism)
             out.append(size)
             out += encoded
             _ENCODE_LONGSTR(out, self.response)
-            encoded = self.locale.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.locale.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'locale: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.locale)
@@ -393,7 +443,10 @@ class Connection:
         def encode(self) -> bytearray:
             """Return the method-frame payload (class + method + arguments)."""
             out = bytearray(b'\x00\n\x00(')
-            encoded = self.virtual_host.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.virtual_host.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'virtual_host: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.virtual_host)
@@ -449,7 +502,10 @@ class Connection:
                 out += _PACK_SHORT(self.reply_code)
             except (struct.error, OverflowError) as error:
                 raise exception.EncodeError('invalid wire integer for reply_code') from error
-            encoded = self.reply_text.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.reply_text.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'reply_text: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.reply_text)
@@ -500,7 +556,10 @@ class Connection:
         def encode(self) -> bytearray:
             """Return the method-frame payload (class + method + arguments)."""
             out = bytearray(b'\x00\n\x00<')
-            encoded = self.reason.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.reason.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'reason: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.reason)
@@ -548,7 +607,10 @@ class Connection:
             """Return the method-frame payload (class + method + arguments)."""
             out = bytearray(b'\x00\n\x00F')
             _ENCODE_LONGSTR(out, self.new_secret)
-            encoded = self.reason.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.reason.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'reason: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.reason)
@@ -691,7 +753,10 @@ class Channel:
                 out += _PACK_SHORT(self.reply_code)
             except (struct.error, OverflowError) as error:
                 raise exception.EncodeError('invalid wire integer for reply_code') from error
-            encoded = self.reply_text.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.reply_text.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'reply_text: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.reply_text)
@@ -761,13 +826,19 @@ class Exchange:
         def encode(self) -> bytearray:
             """Return the method-frame payload (class + method + arguments)."""
             out = bytearray(b'\x00(\x00\n\x00\x00')
-            encoded = self.exchange.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.exchange.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'exchange: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.exchange)
             out.append(size)
             out += encoded
-            encoded = self.type.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.type.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'type: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.type)
@@ -831,7 +902,10 @@ class Exchange:
         def encode(self) -> bytearray:
             """Return the method-frame payload (class + method + arguments)."""
             out = bytearray(b'\x00(\x00\x14\x00\x00')
-            encoded = self.exchange.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.exchange.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'exchange: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.exchange)
@@ -889,19 +963,28 @@ class Exchange:
         def encode(self) -> bytearray:
             """Return the method-frame payload (class + method + arguments)."""
             out = bytearray(b'\x00(\x00\x1e\x00\x00')
-            encoded = self.destination.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.destination.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'destination: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.destination)
             out.append(size)
             out += encoded
-            encoded = self.source.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.source.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'source: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.source)
             out.append(size)
             out += encoded
-            encoded = self.routing_key.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.routing_key.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'routing_key: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.routing_key)
@@ -961,19 +1044,28 @@ class Exchange:
         def encode(self) -> bytearray:
             """Return the method-frame payload (class + method + arguments)."""
             out = bytearray(b'\x00(\x00(\x00\x00')
-            encoded = self.destination.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.destination.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'destination: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.destination)
             out.append(size)
             out += encoded
-            encoded = self.source.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.source.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'source: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.source)
             out.append(size)
             out += encoded
-            encoded = self.routing_key.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.routing_key.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'routing_key: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.routing_key)
@@ -1041,7 +1133,10 @@ class Queue:
         def encode(self) -> bytearray:
             """Return the method-frame payload (class + method + arguments)."""
             out = bytearray(b'\x002\x00\n\x00\x00')
-            encoded = self.queue.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.queue.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'queue: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.queue)
@@ -1089,7 +1184,10 @@ class Queue:
         def encode(self) -> bytearray:
             """Return the method-frame payload (class + method + arguments)."""
             out = bytearray(b'\x002\x00\x0b')
-            encoded = self.queue.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.queue.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'queue: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.queue)
@@ -1134,19 +1232,28 @@ class Queue:
         def encode(self) -> bytearray:
             """Return the method-frame payload (class + method + arguments)."""
             out = bytearray(b'\x002\x00\x14\x00\x00')
-            encoded = self.queue.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.queue.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'queue: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.queue)
             out.append(size)
             out += encoded
-            encoded = self.exchange.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.exchange.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'exchange: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.exchange)
             out.append(size)
             out += encoded
-            encoded = self.routing_key.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.routing_key.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'routing_key: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.routing_key)
@@ -1204,19 +1311,28 @@ class Queue:
         def encode(self) -> bytearray:
             """Return the method-frame payload (class + method + arguments)."""
             out = bytearray(b'\x002\x002\x00\x00')
-            encoded = self.queue.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.queue.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'queue: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.queue)
             out.append(size)
             out += encoded
-            encoded = self.exchange.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.exchange.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'exchange: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.exchange)
             out.append(size)
             out += encoded
-            encoded = self.routing_key.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.routing_key.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'routing_key: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.routing_key)
@@ -1266,7 +1382,10 @@ class Queue:
         def encode(self) -> bytearray:
             """Return the method-frame payload (class + method + arguments)."""
             out = bytearray(b'\x002\x00\x1e\x00\x00')
-            encoded = self.queue.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.queue.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'queue: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.queue)
@@ -1331,7 +1450,10 @@ class Queue:
         def encode(self) -> bytearray:
             """Return the method-frame payload (class + method + arguments)."""
             out = bytearray(b'\x002\x00(\x00\x00')
-            encoded = self.queue.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.queue.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'queue: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.queue)
@@ -1433,7 +1555,10 @@ class Basic:
             out += b"\x00\x00"
             if self.content_type is not None:
                 flags |= 0x8000
-                encoded = self.content_type.encode('utf-8', 'surrogateescape')
+                try:
+                    encoded = self.content_type.encode('utf-8', 'surrogateescape')
+                except UnicodeEncodeError as error:
+                    raise exception.EncodeError(f'content_type: {error}') from error
                 size = len(encoded)
                 if size > 255:
                     raise _SHORTSTR_TOO_LONG(self.content_type)
@@ -1441,7 +1566,10 @@ class Basic:
                 out += encoded
             if self.content_encoding is not None:
                 flags |= 0x4000
-                encoded = self.content_encoding.encode('utf-8', 'surrogateescape')
+                try:
+                    encoded = self.content_encoding.encode('utf-8', 'surrogateescape')
+                except UnicodeEncodeError as error:
+                    raise exception.EncodeError(f'content_encoding: {error}') from error
                 size = len(encoded)
                 if size > 255:
                     raise _SHORTSTR_TOO_LONG(self.content_encoding)
@@ -1464,7 +1592,10 @@ class Basic:
                     raise exception.EncodeError('invalid wire integer for priority') from error
             if self.correlation_id is not None:
                 flags |= 0x0400
-                encoded = self.correlation_id.encode('utf-8', 'surrogateescape')
+                try:
+                    encoded = self.correlation_id.encode('utf-8', 'surrogateescape')
+                except UnicodeEncodeError as error:
+                    raise exception.EncodeError(f'correlation_id: {error}') from error
                 size = len(encoded)
                 if size > 255:
                     raise _SHORTSTR_TOO_LONG(self.correlation_id)
@@ -1472,7 +1603,10 @@ class Basic:
                 out += encoded
             if self.reply_to is not None:
                 flags |= 0x0200
-                encoded = self.reply_to.encode('utf-8', 'surrogateescape')
+                try:
+                    encoded = self.reply_to.encode('utf-8', 'surrogateescape')
+                except UnicodeEncodeError as error:
+                    raise exception.EncodeError(f'reply_to: {error}') from error
                 size = len(encoded)
                 if size > 255:
                     raise _SHORTSTR_TOO_LONG(self.reply_to)
@@ -1480,7 +1614,10 @@ class Basic:
                 out += encoded
             if self.expiration is not None:
                 flags |= 0x0100
-                encoded = self.expiration.encode('utf-8', 'surrogateescape')
+                try:
+                    encoded = self.expiration.encode('utf-8', 'surrogateescape')
+                except UnicodeEncodeError as error:
+                    raise exception.EncodeError(f'expiration: {error}') from error
                 size = len(encoded)
                 if size > 255:
                     raise _SHORTSTR_TOO_LONG(self.expiration)
@@ -1488,7 +1625,10 @@ class Basic:
                 out += encoded
             if self.message_id is not None:
                 flags |= 0x0080
-                encoded = self.message_id.encode('utf-8', 'surrogateescape')
+                try:
+                    encoded = self.message_id.encode('utf-8', 'surrogateescape')
+                except UnicodeEncodeError as error:
+                    raise exception.EncodeError(f'message_id: {error}') from error
                 size = len(encoded)
                 if size > 255:
                     raise _SHORTSTR_TOO_LONG(self.message_id)
@@ -1499,7 +1639,10 @@ class Basic:
                 _ENCODE_TIMESTAMP(out, self.timestamp)
             if self.type is not None:
                 flags |= 0x0020
-                encoded = self.type.encode('utf-8', 'surrogateescape')
+                try:
+                    encoded = self.type.encode('utf-8', 'surrogateescape')
+                except UnicodeEncodeError as error:
+                    raise exception.EncodeError(f'type: {error}') from error
                 size = len(encoded)
                 if size > 255:
                     raise _SHORTSTR_TOO_LONG(self.type)
@@ -1507,7 +1650,10 @@ class Basic:
                 out += encoded
             if self.user_id is not None:
                 flags |= 0x0010
-                encoded = self.user_id.encode('utf-8', 'surrogateescape')
+                try:
+                    encoded = self.user_id.encode('utf-8', 'surrogateescape')
+                except UnicodeEncodeError as error:
+                    raise exception.EncodeError(f'user_id: {error}') from error
                 size = len(encoded)
                 if size > 255:
                     raise _SHORTSTR_TOO_LONG(self.user_id)
@@ -1515,7 +1661,10 @@ class Basic:
                 out += encoded
             if self.app_id is not None:
                 flags |= 0x0008
-                encoded = self.app_id.encode('utf-8', 'surrogateescape')
+                try:
+                    encoded = self.app_id.encode('utf-8', 'surrogateescape')
+                except UnicodeEncodeError as error:
+                    raise exception.EncodeError(f'app_id: {error}') from error
                 size = len(encoded)
                 if size > 255:
                     raise _SHORTSTR_TOO_LONG(self.app_id)
@@ -1692,13 +1841,19 @@ class Basic:
         def encode(self) -> bytearray:
             """Return the method-frame payload (class + method + arguments)."""
             out = bytearray(b'\x00<\x00\x14\x00\x00')
-            encoded = self.queue.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.queue.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'queue: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.queue)
             out.append(size)
             out += encoded
-            encoded = self.consumer_tag.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.consumer_tag.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'consumer_tag: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.consumer_tag)
@@ -1740,7 +1895,10 @@ class Basic:
         def encode(self) -> bytearray:
             """Return the method-frame payload (class + method + arguments)."""
             out = bytearray(b'\x00<\x00\x15')
-            encoded = self.consumer_tag.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.consumer_tag.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'consumer_tag: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.consumer_tag)
@@ -1771,7 +1929,10 @@ class Basic:
         def encode(self) -> bytearray:
             """Return the method-frame payload (class + method + arguments)."""
             out = bytearray(b'\x00<\x00\x1e')
-            encoded = self.consumer_tag.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.consumer_tag.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'consumer_tag: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.consumer_tag)
@@ -1803,7 +1964,10 @@ class Basic:
         def encode(self) -> bytearray:
             """Return the method-frame payload (class + method + arguments)."""
             out = bytearray(b'\x00<\x00\x1f')
-            encoded = self.consumer_tag.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.consumer_tag.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'consumer_tag: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.consumer_tag)
@@ -1837,13 +2001,19 @@ class Basic:
         def encode(self) -> bytearray:
             """Return the method-frame payload (class + method + arguments)."""
             out = bytearray(b'\x00<\x00(\x00\x00')
-            encoded = self.exchange.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.exchange.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'exchange: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.exchange)
             out.append(size)
             out += encoded
-            encoded = self.routing_key.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.routing_key.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'routing_key: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.routing_key)
@@ -1887,19 +2057,28 @@ class Basic:
                 out += _PACK_SHORT(self.reply_code)
             except (struct.error, OverflowError) as error:
                 raise exception.EncodeError('invalid wire integer for reply_code') from error
-            encoded = self.reply_text.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.reply_text.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'reply_text: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.reply_text)
             out.append(size)
             out += encoded
-            encoded = self.exchange.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.exchange.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'exchange: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.exchange)
             out.append(size)
             out += encoded
-            encoded = self.routing_key.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.routing_key.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'routing_key: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.routing_key)
@@ -1935,7 +2114,10 @@ class Basic:
         def encode(self) -> bytearray:
             """Return the method-frame payload (class + method + arguments)."""
             out = bytearray(b'\x00<\x00<')
-            encoded = self.consumer_tag.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.consumer_tag.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'consumer_tag: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.consumer_tag)
@@ -1949,13 +2131,19 @@ class Basic:
             if self.redelivered:
                 bits |= 1
             out.append(bits)
-            encoded = self.exchange.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.exchange.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'exchange: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.exchange)
             out.append(size)
             out += encoded
-            encoded = self.routing_key.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.routing_key.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'routing_key: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.routing_key)
@@ -1986,7 +2174,10 @@ class Basic:
         def encode(self) -> bytearray:
             """Return the method-frame payload (class + method + arguments)."""
             out = bytearray(b'\x00<\x00F\x00\x00')
-            encoded = self.queue.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.queue.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'queue: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.queue)
@@ -2034,13 +2225,19 @@ class Basic:
             if self.redelivered:
                 bits |= 1
             out.append(bits)
-            encoded = self.exchange.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.exchange.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'exchange: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.exchange)
             out.append(size)
             out += encoded
-            encoded = self.routing_key.encode('utf-8', 'surrogateescape')
+            try:
+                encoded = self.routing_key.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError as error:
+                raise exception.EncodeError(f'routing_key: {error}') from error
             size = len(encoded)
             if size > 255:
                 raise _SHORTSTR_TOO_LONG(self.routing_key)

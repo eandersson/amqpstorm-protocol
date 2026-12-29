@@ -1,3 +1,11 @@
+__all__ = [
+    "EncodeError",
+    "FrameError",
+    "ProtocolError",
+    "ProtocolVersionError",
+]
+
+
 class ProtocolError(Exception):
     """Base error for everything raised by this library."""
 
@@ -22,8 +30,11 @@ class ProtocolVersionError(ProtocolError):
     __slots__ = ("version",)
 
     def __init__(self, version: tuple[int, int, int]) -> None:
-        major, minor, revision = version
-        super().__init__(
+        super().__init__(version)
+        self.version = version
+
+    def __str__(self) -> str:
+        major, minor, revision = self.version
+        return (
             f"broker rejected the protocol version: server speaks AMQP {major}.{minor}-{revision}"
         )
-        self.version = version

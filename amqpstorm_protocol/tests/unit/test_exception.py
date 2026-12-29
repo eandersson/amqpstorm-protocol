@@ -1,3 +1,5 @@
+import copy
+import pickle
 import unittest
 
 from amqpstorm_protocol import encoding
@@ -42,6 +44,18 @@ class ProtocolVersionErrorTests(unittest.TestCase):
         with self.assertRaises(exception.ProtocolVersionError) as context:
             parser.feed(b"AMQP\x00\x00\x09\x01")
         self.assertEqual((0, 9, 1), context.exception.version)
+
+    def test_copies_keep_the_version_and_message(self):
+        error = exception.ProtocolVersionError((0, 9, 1))
+        for name, duplicate in (
+            ("copy", copy.copy(error)),
+            ("deepcopy", copy.deepcopy(error)),
+            ("pickle", pickle.loads(pickle.dumps(error))),
+        ):
+            with self.subTest(name):
+                self.assertIs(exception.ProtocolVersionError, type(duplicate))
+                self.assertEqual(error.version, duplicate.version)
+                self.assertEqual(str(error), str(duplicate))
 
 
 class RaisedTypeTests(unittest.TestCase):
